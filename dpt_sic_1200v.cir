@@ -1,0 +1,41 @@
+* 800V 15A double pulse test - Infineon IMZA120R040M1H (1200V SiC)
+
+.inc coolsic_1200v.lib
+.temp 25
+.param Vdc=800 Von=15 Voff=-4 Rg=5
+
+* bus + 15nH stray loop inductance
+Vbus bus0 0 {Vdc}
+Lstray bus0 bus 15n Rser=20m Rpar=100
+Lload bus sw 200u Rser=5m
+Vsense sw d1 0
+
+* gate drives referenced to Kelvin source pins (ks1, ks2)
+Vgate drv ks1 PWL(0 {Voff} 1u {Voff} 1.01u {Von} 4.75u {Von} 4.76u {Voff} 6.75u {Voff} 6.76u {Von} 7.75u {Von} 7.76u {Voff} 9u {Voff})
+Rg1 drv g1 {Rg}
+
+Vhi g2_drv ks2 {Voff}
+Rg2 g2_drv g2 {Rg}
+
+* Infineon 1200V CoolSiC L3 switches (drain gate source sourcesense tj tcase)
+X2 bus g2 sw ks2 tj2 tc2 IMZA120R040M1H_L3
+X1 d1 g1 0 ks1 tj1 tc1 IMZA120R040M1H_L3
+
+* hold case temperature at 25C to match the silicon run
+Vtc1 tc1 0 25
+Vtc2 tc2 0 25
+
+.options plotwinsize=0 numdgt=7 reltol=1m trtol=1 cshunt=1p gshunt=1e-9
+.tran 0 9u 0 5n
+
+.meas tran Ioff find I(Vsense) at=4.74u
+.meas tran Eoff integ V(d1)*I(Vsense) from 4.74u to 5.15u
+.meas tran Eon integ V(d1)*I(Vsense) from 6.74u to 7.2u
+.meas tran Etot param Eon+Eoff
+.meas tran Vpeak max V(d1) from 4.74u to 5.25u
+.meas tran Ipeak max I(Vsense) from 6.74u to 7.2u
+.meas tran Psw_100k param Etot*100k
+.meas tran Psw_250k param Etot*250k
+.meas tran Tj_peak max V(tj1) from 1u to 9u
+
+.end

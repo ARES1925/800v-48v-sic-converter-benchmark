@@ -1,0 +1,36 @@
+* 800V 15A double pulse test - Infineon IPW95R060PFD7 (950V Si)
+
+.inc coolmos_950v.lib
+.temp 25
+.param Vdc=800 Von=12 Voff=0 Rg=5
+
+* bus + 15nH stray loop inductance
+Vbus bus0 0 {Vdc}
+Lstray bus0 bus 15n Rser=20m Rpar=100
+Lload bus sw 200u Rser=5m
+Vsense sw d1 0
+
+* gate drives
+Vgate drv 0 PWL(0 {Voff} 1u {Voff} 1.01u {Von} 4.75u {Von} 4.76u {Voff} 6.75u {Voff} 6.76u {Von} 7.75u {Von} 7.76u {Voff} 9u {Voff})
+Rg1 drv g1 {Rg}
+
+Vhi g2_drv sw {Voff}
+Rg2 g2_drv g2 {Rg}
+
+* Infineon 950V CoolMOS L1 switches (drain gate source)
+X2 bus g2 sw IPW95R060PFD7_L1
+X1 d1 g1 0 IPW95R060PFD7_L1
+
+.options plotwinsize=0 numdgt=7 reltol=1m trtol=1 cshunt=1p gshunt=1e-9
+.tran 0 9u 0 5n
+
+.meas tran Ioff find I(Vsense) at=4.74u
+.meas tran Eoff integ V(d1)*I(Vsense) from 4.74u to 5.15u
+.meas tran Eon integ V(d1)*I(Vsense) from 6.74u to 7.2u
+.meas tran Etot param Eon+Eoff
+.meas tran Vpeak max V(d1) from 4.74u to 5.25u
+.meas tran Ipeak max I(Vsense) from 6.74u to 7.2u
+.meas tran Psw_100k param Etot*100k
+.meas tran Psw_250k param Etot*250k
+
+.end

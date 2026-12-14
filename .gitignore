@@ -1,0 +1,9 @@
+# ltspice outputs
+*.raw
+*.log
+*.db
+*.op
+*.fft
+
+# keep vendor models local
+*.lib

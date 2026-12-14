@@ -1,0 +1,66 @@
+* 800V to 48V (4.8kW) Full-Bridge Converter - Infineon 950V Si Baseline
+
+.inc coolmos_950v.lib
+.temp 65
+
+.param Vdc=800 fsw=100k Tsw={1/fsw} D=0.435
+.param Von=12 Voff=0 Rg=5
+
+* ramp 800V bus from 0V so DC operating point starts cleanly at zero
+Vin bus 0 PWL(0 0 10u {Vdc})
+
+* isolated gate drives (start at 10u after bus is up; ~620ns dead time)
+Vg1 g1_drv va PULSE({Voff} {Von} 10u 15n 15n {D*Tsw} {Tsw})
+Rg1 g1_drv g1 {Rg}
+
+Vg4 g4_drv 0 PULSE({Voff} {Von} 10u 15n 15n {D*Tsw} {Tsw})
+Rg4 g4_drv g4 {Rg}
+
+Vg3 g3_drv vb PULSE({Voff} {Von} {10u+0.5*Tsw} 15n 15n {D*Tsw} {Tsw})
+Rg3 g3_drv g3 {Rg}
+
+Vg2 g2_drv 0 PULSE({Voff} {Von} {10u+0.5*Tsw} 15n 15n {D*Tsw} {Tsw})
+Rg2 g2_drv g2 {Rg}
+
+* 0V current probe on bottom-left FET X2 for per-switch loss
+Vprobe2 va d2 0
+
+* primary full-bridge (Infineon 950V CoolMOS: drain gate source)
+X1 bus g1 va IPW95R060PFD7_L1
+X2 d2  g2 0  IPW95R060PFD7_L1
+X3 bus g3 vb IPW95R060PFD7_L1
+X4 vb  g4 0  IPW95R060PFD7_L1
+
+* 14:1 isolation transformer + primary DC-blocking cap
+Cblk va va_p 1u
+Rbleed va_p 0 1Meg
+Lp va_p vb 1.96m Rser=50m
+Ls sa sb 10u Rser=1m
+K1 Lp Ls 0.999
+
+* secondary synchronous-equivalent full-bridge rectifier
+D1 sa rect Dsr
+D2 sb rect Dsr
+D3 0  sa   Dsr
+D4 0  sb   Dsr
+.model Dsr D(Ron=2m Roff=1Meg Vfwd=0.05 epsilon=0.05)
+
+* critically damped output LC filter + 4.8kW load (48V @ 100A)
+Lout rect vout 10u Rser=1m
+Cout vout 0 22u Rser=2m
+Rload vout 0 0.48
+
+.options plotwinsize=0 numdgt=7 reltol=2m trtol=1 cshunt=1p gshunt=1e-9
+.tran 0 160u 0 50n
+
+* steady-state metrics over final 5 cycles (110u to 160u)
+.meas tran Vout_avg avg V(vout) from 110u to 160u
+.meas tran Iout_avg avg I(Rload) from 110u to 160u
+.meas tran Pin avg -V(bus)*I(Vin) from 110u to 160u
+.meas tran Pout avg V(vout)*I(Rload) from 110u to 160u
+.meas tran Eff param (Pout/Pin)*100
+.meas tran Pfet_one avg V(d2)*I(Vprobe2) from 110u to 160u
+.meas tran Pfet_all4 param 4*Pfet_one
+.meas tran Tj_est param 45 + Pfet_one*1.0
+
+.end

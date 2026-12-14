@@ -1,0 +1,70 @@
+* 800V to 52V (~5.7kW) Full-Bridge Converter - Infineon 1200V SiC
+
+.inc coolsic_1200v.lib
+.temp 65
+
+.param Vdc=800 fsw=100k Tsw={1/fsw} D=0.435
+.param Von=15 Voff=-4 Rg=5
+
+* ramp 800V bus from 0V for clean DC operating point
+Vin bus 0 PWL(0 0 10u {Vdc})
+
+* isolated gate drives referenced to each switch's Kelvin source pin
+Vg1 g1_drv ks1 PULSE({Voff} {Von} 10u 15n 15n {D*Tsw} {Tsw})
+Rg1 g1_drv g1 {Rg}
+
+Vg4 g4_drv ks4 PULSE({Voff} {Von} 10u 15n 15n {D*Tsw} {Tsw})
+Rg4 g4_drv g4 {Rg}
+
+Vg3 g3_drv ks3 PULSE({Voff} {Von} {10u+0.5*Tsw} 15n 15n {D*Tsw} {Tsw})
+Rg3 g3_drv g3 {Rg}
+
+Vg2 g2_drv ks2 PULSE({Voff} {Von} {10u+0.5*Tsw} 15n 15n {D*Tsw} {Tsw})
+Rg2 g2_drv g2 {Rg}
+
+* 0V current probe on bottom-left FET X2 for per-switch loss
+Vprobe2 va d2 0
+
+* primary full-bridge (Infineon 1200V CoolSiC L3: drain gate source sourcesense tj tcase)
+X1 bus g1 va ks1 tj1 tc_bus IMZA120R040M1H_L3
+X2 d2  g2 0  ks2 tj2 tc_bus IMZA120R040M1H_L3
+X3 bus g3 vb ks3 tj3 tc_bus IMZA120R040M1H_L3
+X4 vb  g4 0  ks4 tj4 tc_bus IMZA120R040M1H_L3
+
+* hold case temp at 65C to match the silicon baseline
+Vtc tc_bus 0 65
+
+* 14:1 isolation transformer + primary DC-blocking cap
+Cblk va va_p 1u
+Rbleed va_p 0 1Meg
+Lp va_p vb 1.96m Rser=50m
+Ls sa sb 10u Rser=1m
+K1 Lp Ls 0.999
+
+* secondary synchronous-equivalent full-bridge rectifier
+D1 sa rect Dsr
+D2 sb rect Dsr
+D3 0  sa   Dsr
+D4 0  sb   Dsr
+.model Dsr D(Ron=2m Roff=1Meg Vfwd=0.05 epsilon=0.05)
+
+* output LC filter + load
+Lout rect vout 10u Rser=1m
+Cout vout 0 22u Rser=2m
+Rload vout 0 0.48
+
+.options plotwinsize=0 numdgt=7 reltol=2m trtol=1 cshunt=1p gshunt=1e-9
+.tran 0 160u 0 100n
+
+* steady-state metrics over final 5 cycles (110u to 160u)
+.meas tran Vout_avg avg V(vout) from 110u to 160u
+.meas tran Iout_avg avg I(Rload) from 110u to 160u
+.meas tran Pin avg -V(bus)*I(Vin) from 110u to 160u
+.meas tran Pout avg V(vout)*I(Rload) from 110u to 160u
+.meas tran Eff param (Pout/Pin)*100
+.meas tran Pfet_one avg V(d2)*I(Vprobe2) from 110u to 160u
+.meas tran Pfet_all4 param 4*Pfet_one
+.meas tran Tj_est param 45 + Pfet_one*1.0
+.meas tran Tj_live max V(tj2) from 110u to 160u
+
+.end
